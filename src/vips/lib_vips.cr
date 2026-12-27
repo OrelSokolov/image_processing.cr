@@ -2,9 +2,20 @@
 # marshal arguments in and out of vips operations. This is the Crystal
 # equivalent of the layer that the ruby-vips gem provides for the Ruby
 # image_processing gem.
+#
+# `-l:libvips.so.42` is a Linux-only ld directive unsupported by the
+# macOS linker. On darwin libvips comes from homebrew and links through
+# pkg-config via the plain library name (@[Link("vips")] → pkg-config
+# vips → -L…/libvips/lib -lvips).
+{% if flag?(:darwin) %}
+@[Link("vips")]
+@[Link("glib-2.0")]
+@[Link("gobject-2.0")]
+{% else %}
 @[Link(ldflags: "-l:libvips.so.42")]
 @[Link("glib-2.0")]
 @[Link("gobject-2.0")]
+{% end %}
 lib LibVips
   type VipsImage = Void*
   type VipsOperation = Void*

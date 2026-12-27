@@ -36,6 +36,9 @@ module Vips
 
   @@initialized = false
 
+  # С линковкой настоящего libvips (brew на darwin, -lvips на Linux)
+  # init!/version живые; заглушки нужны только профилировочным сборкам
+  # без -lvips.
   def self.init! : Nil
     unless @@initialized
       LibVips.vips_init("image_processing.cr")
