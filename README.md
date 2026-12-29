@@ -39,8 +39,8 @@ prebuilt dev archive from [libvips/build-win64-mxe][build-win64-mxe]
 `CRYSTAL_LIBRARY_PATH` at its `lib` — the shard links the archive's MSVC
 import libraries `libvips.lib`, `libglib-2.0.lib` and `libgobject-2.0.lib`
 by those names. ImageMagick 7 comes from the official installer or
-`choco install imagemagick` (the `identify` utility has to be installed
-alongside `magick`).
+`choco install imagemagick` (`identify` is invoked as `magick identify`,
+so the legacy utilities are not required).
 
 ## Vips
 

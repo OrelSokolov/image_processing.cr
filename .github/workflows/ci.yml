@@ -58,12 +58,13 @@ jobs:
         include:
           - { os: ubuntu-latest, crystal: latest }
           - { os: ubuntu-latest, crystal: "1.11" } # minimum from shard.yml
-          # Not macos-latest (= macos-26 arm64): GitHub's hosted arm64 Macs are
-          # over capacity since Nov 2026 — such jobs sit in the queue and are
-          # cancelled after ~15 min with "not acquired by Runner", zero steps run
-          # (actions/runner-images#15291). The Intel pool is separate;
-          # aarch64-apple-darwin is type-checked in `compile`.
-          - { os: macos-26-intel, crystal: latest }
+          # macos-latest = macos-26 arm64. Not the Intel image: Homebrew has
+          # dropped Intel macOS support (Sept 2026) and builds every vips
+          # dependency from source there, which blows the job timeout. The
+          # arm64 pool is occasionally queued ("not acquired by Runner",
+          # actions/runner-images#15291) — a re-run picks it up;
+          # x86_64-apple-darwin is type-checked in `compile`.
+          - { os: macos-latest, crystal: latest }
           - { os: windows-latest, crystal: latest }
     steps:
       - uses: actions/checkout@v7
@@ -79,6 +80,9 @@ jobs:
 
       - name: Install libvips + ImageMagick (macOS)
         if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install vips imagemagick
 
       # libvips has no package manager package on Windows: take the official
@@ -86,8 +90,10 @@ jobs:
       # holds the MSVC import libraries libvips.lib / libglib-2.0.lib /
       # libgobject-2.0.lib the shard links by name (CRYSTAL_LIBRARY_PATH
       # becomes a /LIBPATH for the MSVC linker), bin/ holds the DLLs for the
-      # run. ImageMagick 7 from chocolatey provides magick + identify; its
-      # install dir is not on PATH in the same job, hence the GITHUB_PATH.
+      # run. ImageMagick 7 is preinstalled through chocolatey (kept as a
+      # choco call so the job survives an image without it); the shard runs
+      # `magick identify`, so no legacy identify.exe is needed. The install
+      # dir is not on PATH in the same job, hence GITHUB_PATH.
       - name: Install libvips + ImageMagick (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -108,8 +114,8 @@ jobs:
           "$magick" >> $env:GITHUB_PATH
           & "$magick\magick.exe" -version
           if ($LASTEXITCODE -ne 0) { throw "magick failed" }
-          & "$magick\identify.exe" -version
-          if ($LASTEXITCODE -ne 0) { throw "identify failed" }
+          & "$magick\magick.exe" identify -version
+          if ($LASTEXITCODE -ne 0) { throw "magick identify failed" }
 
       - run: shards install
       - run: crystal spec

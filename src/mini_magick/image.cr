@@ -32,14 +32,13 @@ module MiniMagick
       output.split.map(&.to_i)
     end
 
+    # Runs `identify` through the Tool layer like the Ruby gem does: on
+    # ImageMagick 7 the command becomes `magick identify`, which works on
+    # Windows installs that ship without the legacy `identify.exe`.
     private def identify(*args : String) : String
-      stdout = IO::Memory.new
-      stderr = IO::Memory.new
-      status = Process.run("identify", args.to_a, output: stdout, error: stderr)
-      unless status.success?
-        raise Error.new("`identify #{args.to_a.join(" ")}` failed: #{stderr}")
-      end
-      stdout.to_s.chomp("\n")
+      cmd = MiniMagick::Tool::Identify.new
+      cmd.merge!(args.to_a) # flags + the image path, as passed by the callers
+      cmd.call
     end
   end
 end
