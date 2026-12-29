@@ -116,8 +116,11 @@ describe ImageProcessing::MiniMagick do
     result = ImageProcessing::MiniMagick.loader(define: {"jpeg" => {"size" => "100x100"}}).call(portrait).as(ImageProcessing::Tempfile)
     # DCT scale selection varies across ImageMagick builds: IM 7.1.2-3
     # decodes jpegs:size=100x100 to 150x200 (verified against Ruby
-    # image_processing on the same machine); other builds pick 75x100.
-    assert_dimensions [150, 200], result
+    # image_processing on the same machine), 7.1.2-35 picks 75x100 —
+    # the 1/4 and 1/8 DCT scales of the 600x800 original. Accept either
+    # instead of pinning one build.
+    dimensions = Vips::Image.new_from_file(result.path).size
+    fail("expected 150x200 or 75x100, got #{dimensions[0]}x#{dimensions[1]}") unless dimensions == [150, 200] || dimensions == [75, 100]
 
     result = ImageProcessing::MiniMagick.loader(strip: true).call(portrait).as(ImageProcessing::Tempfile)
     MiniMagick::Image.new(result.path).exif.empty?.should be_true

@@ -6,8 +6,17 @@
 # `-l:libvips.so.42` is a Linux-only ld directive unsupported by the
 # macOS linker. On darwin libvips comes from homebrew and links through
 # pkg-config via the plain library name (@[Link("vips")] → pkg-config
-# vips → -L…/libvips/lib -lvips).
-{% if flag?(:darwin) %}
+# vips → -L…/libvips/lib -lvips). On windows (MSVC) the prebuilt dev
+# archives from libvips/build-win64-mxe ship import libraries named
+# libvips.lib / libglib-2.0.lib / libgobject-2.0.lib: Crystal appends
+# ".lib" to the @[Link] name itself and finds it through
+# CRYSTAL_LIBRARY_PATH (or LIB); the DLLs are loaded from the archive's
+# bin directory on PATH.
+{% if flag?(:windows) %}
+@[Link("libvips")]
+@[Link("libglib-2.0")]
+@[Link("libgobject-2.0")]
+{% elsif flag?(:darwin) %}
 @[Link("vips")]
 @[Link("glib-2.0")]
 @[Link("gobject-2.0")]

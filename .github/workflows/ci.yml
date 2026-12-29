@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Library "build": type-check the shard and every spec file for each
+  # desktop target. --no-codegen needs no cross toolchain and no libvips
+  # on the runner: the @[Link] annotations are only resolved at link time.
+  compile:
+    name: Compile ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-linux-gnu
+          - aarch64-linux-gnu
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
+          - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+      - run: shards install
+      - name: Type-check shard and specs
+        run: |
+          set -e
+          crystal build --no-codegen --target "${{ matrix.target }}" src/image_processing_cr.cr
+          for spec in spec/*_spec.cr; do
+            crystal build --no-codegen --target "${{ matrix.target }}" "$spec"
+          done
+
+  # Full spec suite natively on the three desktop OSes (178 examples). The
+  # specs need libvips, which the binary links at compile time, and
+  # ImageMagick 7 (`magick` + `identify`) on PATH: apt on Linux, homebrew
+  # on macOS, the prebuilt libvips dev archive + chocolatey ImageMagick on
+  # Windows.
+  spec:
+    name: Spec on ${{ matrix.os }} (crystal ${{ matrix.crystal }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, crystal: latest }
+          - { os: ubuntu-latest, crystal: "1.11" } # minimum from shard.yml
+          # Not macos-latest (= macos-26 arm64): GitHub's hosted arm64 Macs are
+          # over capacity since Nov 2026 — such jobs sit in the queue and are
+          # cancelled after ~15 min with "not acquired by Runner", zero steps run
+          # (actions/runner-images#15291). The Intel pool is separate;
+          # aarch64-apple-darwin is type-checked in `compile`.
+          - { os: macos-26-intel, crystal: latest }
+          - { os: windows-latest, crystal: latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+
+      - name: Install libvips + ImageMagick (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvips-dev imagemagick
+
+      - name: Install libvips + ImageMagick (macOS)
+        if: runner.os == 'macOS'
+        run: brew install vips imagemagick
+
+      # libvips has no package manager package on Windows: take the official
+      # prebuilt dev archive (github.com/libvips/build-win64-mxe). Its lib/
+      # holds the MSVC import libraries libvips.lib / libglib-2.0.lib /
+      # libgobject-2.0.lib the shard links by name (CRYSTAL_LIBRARY_PATH
+      # becomes a /LIBPATH for the MSVC linker), bin/ holds the DLLs for the
+      # run. ImageMagick 7 from chocolatey provides magick + identify; its
+      # install dir is not on PATH in the same job, hence the GITHUB_PATH.
+      - name: Install libvips + ImageMagick (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vips = "8.19.0"
+          $zip = "vips-dev-x64-all-$vips.zip"
+          curl.exe -fsSL -o $zip "https://github.com/libvips/build-win64-mxe/releases/download/v$vips/$zip"
+          if ($LASTEXITCODE -ne 0) { throw "libvips download failed" }
+          Expand-Archive $zip -DestinationPath "C:\vips-dev"
+          $root = (Get-ChildItem "C:\vips-dev" -Directory | Select-Object -First 1).FullName
+          "CRYSTAL_LIBRARY_PATH=$root\lib" >> $env:GITHUB_ENV
+          "$root\bin" >> $env:GITHUB_PATH
+          & "$root\bin\vips.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "vips.exe failed" }
+
+          choco install imagemagick --yes --no-progress
+          $magick = Get-ChildItem "C:\Program Files\ImageMagick*" -Directory | Select-Object -First 1 -ExpandProperty FullName
+          "$magick" >> $env:GITHUB_PATH
+          & "$magick\magick.exe" -version
+          if ($LASTEXITCODE -ne 0) { throw "magick failed" }
+          & "$magick\identify.exe" -version
+          if ($LASTEXITCODE -ne 0) { throw "identify failed" }
+
+      - run: shards install
+      - run: crystal spec

@@ -1,9 +1,10 @@
-# image_processing.cr
+# image_processing.cr [![CI](https://github.com/OrelSokolov/image_processing.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/OrelSokolov/image_processing.cr/actions/workflows/ci.yml)
 
 Crystal port of the Ruby [image_processing] gem (v1.14.0): high-level image
 processing pipelines for **libvips** and **ImageMagick**.
 
 [image_processing]: https://github.com/janko/image_processing
+[build-win64-mxe]: https://github.com/libvips/build-win64-mxe/releases
 
 ```crystal
 require "image_processing"
@@ -31,6 +32,15 @@ dependencies:
 The library links against **libvips** (>= 8.6; built and tested with 8.18)
 and shells out to **ImageMagick 7** (`magick`/`identify`) for the MiniMagick
 processor. Both must be available on the system.
+
+On Windows there is no package manager package for libvips: unpack a
+prebuilt dev archive from [libvips/build-win64-mxe][build-win64-mxe]
+(`vips-dev-x64-all-<version>.zip`), put its `bin` on `PATH` and point
+`CRYSTAL_LIBRARY_PATH` at its `lib` — the shard links the archive's MSVC
+import libraries `libvips.lib`, `libglib-2.0.lib` and `libgobject-2.0.lib`
+by those names. ImageMagick 7 comes from the official installer or
+`choco install imagemagick` (the `identify` utility has to be installed
+alongside `magick`).
 
 ## Vips
 
