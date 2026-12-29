@@ -9,9 +9,9 @@
 # vips → -L…/libvips/lib -lvips). On windows (MSVC) the prebuilt dev
 # archives from libvips/build-win64-mxe ship import libraries named
 # libvips.lib / libglib-2.0.lib / libgobject-2.0.lib: Crystal appends
-# ".lib" to the @[Link] name itself and finds it through
-# CRYSTAL_LIBRARY_PATH (or LIB); the DLLs are loaded from the archive's
-# bin directory on PATH.
+# ".lib" to the @[Link] name itself and finds it through the LIB
+# environment variable (or CRYSTAL_LIBRARY_PATH); the DLLs are loaded
+# from the archive's bin directory on PATH.
 {% if flag?(:windows) %}
 @[Link("libvips")]
 @[Link("libglib-2.0")]

@@ -85,15 +85,26 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install vips imagemagick
 
+      # Informational: the darwin link branch asks pkg-config for vips and
+      # falls back to a plain -lvips when that fails (see the spec step).
+      - name: pkg-config view of vips (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          vips --version
+          pkg-config --print-errors --libs vips || echo "::warning::pkg-config did not resolve vips, linking with -L$(brew --prefix vips)/lib"
+
       # libvips has no package manager package on Windows: take the official
       # prebuilt dev archive (github.com/libvips/build-win64-mxe). Its lib/
       # holds the MSVC import libraries libvips.lib / libglib-2.0.lib /
-      # libgobject-2.0.lib the shard links by name (CRYSTAL_LIBRARY_PATH
-      # becomes a /LIBPATH for the MSVC linker), bin/ holds the DLLs for the
-      # run. ImageMagick 7 is preinstalled through chocolatey (kept as a
-      # choco call so the job survives an image without it); the shard runs
-      # `magick identify`, so no legacy identify.exe is needed. The install
-      # dir is not on PATH in the same job, hence GITHUB_PATH.
+      # libgobject-2.0.lib the shard links by name; appending the dir to LIB
+      # makes both Crystal's pre-link .lib lookup and link.exe find them.
+      # CRYSTAL_LIBRARY_PATH is deliberately left alone: overriding it drops
+      # Crystal's own runtime libs (pcre2-8, gc, iconv) from the search.
+      # bin/ goes on PATH for the DLLs at run time. ImageMagick 7 is
+      # preinstalled through chocolatey (kept as a choco call so the job
+      # survives an image without it); the shard runs `magick identify`, so
+      # no legacy identify.exe is needed. Its install dir is not on PATH in
+      # the same job, hence GITHUB_PATH.
       - name: Install libvips + ImageMagick (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -104,7 +115,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "libvips download failed" }
           Expand-Archive $zip -DestinationPath "C:\vips-dev"
           $root = (Get-ChildItem "C:\vips-dev" -Directory | Select-Object -First 1).FullName
-          "CRYSTAL_LIBRARY_PATH=$root\lib" >> $env:GITHUB_ENV
+          "LIB=$root\lib;$env:LIB" >> $env:GITHUB_ENV
           "$root\bin" >> $env:GITHUB_PATH
           & "$root\bin\vips.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "vips.exe failed" }
@@ -118,4 +129,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "magick identify failed" }
 
       - run: shards install
-      - run: crystal spec
+      # Homebrew's lib dir is not in the macOS linker's default search path,
+      # which is why the darwin branch relies on pkg-config; when pkg-config
+      # does not resolve vips on the runner, the fallback -lvips needs the
+      # explicit -L.
+      - name: Run specs (macOS)
+        if: runner.os == 'macOS'
+        run: crystal spec --link-flags "-L$(brew --prefix vips)/lib"
+      - name: Run specs (Linux, Windows)
+        if: runner.os != 'macOS'
+        run: crystal spec

@@ -35,12 +35,13 @@ processor. Both must be available on the system.
 
 On Windows there is no package manager package for libvips: unpack a
 prebuilt dev archive from [libvips/build-win64-mxe][build-win64-mxe]
-(`vips-dev-x64-all-<version>.zip`), put its `bin` on `PATH` and point
-`CRYSTAL_LIBRARY_PATH` at its `lib` — the shard links the archive's MSVC
-import libraries `libvips.lib`, `libglib-2.0.lib` and `libgobject-2.0.lib`
-by those names. ImageMagick 7 comes from the official installer or
-`choco install imagemagick` (`identify` is invoked as `magick identify`,
-so the legacy utilities are not required).
+(`vips-dev-x64-all-<version>.zip`), put its `bin` on `PATH` and add its
+`lib` to the `LIB` environment variable of the MSVC developer prompt — the
+shard links the archive's MSVC import libraries `libvips.lib`,
+`libglib-2.0.lib` and `libgobject-2.0.lib` by those names. ImageMagick 7
+comes from the official installer or `choco install imagemagick`
+(`identify` is invoked as `magick identify`, so the legacy utilities are
+not required).
 
 ## Vips
 
