@@ -74,7 +74,7 @@ describe ImageProcessing::MiniMagick do
 
     tempfile = pipeline.saver(allow_splitting: true).call.as(ImageProcessing::Tempfile)
     tempfile.size.should eq(0)
-    Dir.glob(tempfile.path.sub(/\.\w+$/, "-*")).each do |path|
+    Dir.glob(Path[tempfile.path.sub(/\.\w+$/, "-*")].to_posix.to_s).each do |path|
       File.size(path).should_not eq(0)
       File.delete(path)
     end

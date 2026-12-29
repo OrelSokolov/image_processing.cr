@@ -331,7 +331,10 @@ module ImageProcessing
         # We want to warn the user that this is probably not what they wanted.
         def self.disallow_split_layers!(destination_path : String) : Nil
           base = destination_path.sub(/(\.\w+)?$/, "")
-          layers = Dir.glob("#{base}-*")
+          # Dir.glob takes `/` as the pattern separator on every platform and
+          # reads `\` as an escape, so a windows path has to be normalized
+          # first (a no-op elsewhere) or the layers are never found.
+          layers = Dir.glob("#{Path[base].to_posix}-*")
 
           unless layers.empty?
             layers.each { |path| File.delete(path) }
